@@ -180,8 +180,8 @@ document.getElementById('type-input').addEventListener('input', e => {
   renderPrompt(val);
   if (startTime) {
     const mins = (Date.now() - startTime) / 60000;
-    const wordsDone = val.trim().split(/\s+/).length;
-    document.getElementById('s-wpm').textContent = Math.round(wordsDone / mins);
+    const wordsDone = val.trim().split(/\s+/).filter(Boolean).length;
+    document.getElementById('s-wpm').textContent = mins > 0 ? Math.round(wordsDone / mins) : '—';
     document.getElementById('s-acc').textContent = Math.max(0, Math.round(100 - (wrongTyped / Math.max(totalTyped,1)) * 100)) + '%';
   }
   if (val === current) {
