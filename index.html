@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Typing Speed Duel</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #fff; --bg2: #f5f4f0; --bg3: #eeecea;
+    --text: #1a1a1a; --text2: #6b6b68; --text3: #aaa;
+    --border: rgba(0,0,0,0.12); --border2: rgba(0,0,0,0.22);
+    --danger: #e24b4a; --danger-bg: #fcebeb;
+    --success: #3b6d11; --success-bg: #eaf3de;
+    --info: #185fa5; --info-bg: #e6f1fb;
+    --warn: #854f0b; --warn-bg: #faeeda;
+    --radius: 8px; --radius-lg: 12px;
+    --mono: 'Courier New', monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1a; --bg2: #252522; --bg3: #2e2e2b;
+      --text: #f0eeea; --text2: #999893; --text3: #555;
+      --border: rgba(255,255,255,0.1); --border2: rgba(255,255,255,0.2);
+      --danger: #f09595; --danger-bg: #3a1515;
+      --success: #97c459; --success-bg: #1a2f0a;
+      --info: #85b7eb; --info-bg: #0c2540;
+      --warn: #ef9f27; --warn-bg: #2e1a05;
+    }
+  }
+  body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); padding: 2rem 1rem; }
+  h1 { font-size: 22px; font-weight: 500; margin-bottom: 1.5rem; }
+  #game { max-width: 640px; margin: 0 auto; }
+  #prompt-box { font-family: var(--mono); font-size: 18px; line-height: 1.7; padding: 1.25rem; background: var(--bg2); border: 0.5px solid var(--border); border-radius: var(--radius-lg); margin-bottom: 1rem; min-height: 80px; }
+  .char { color: var(--text3); }
+  .char.correct { color: var(--text); }
+  .char.wrong { color: var(--danger); background: var(--danger-bg); border-radius: 2px; }
+  .char.cursor { border-left: 2px solid var(--text); }
+  #type-input { width: 100%; font-family: var(--mono); font-size: 16px; padding: 0.6rem 0.75rem; border: 0.5px solid var(--border2); border-radius: var(--radius); background: var(--bg); color: var(--text); }
+  #type-input:focus { outline: none; box-shadow: 0 0 0 3px rgba(0,0,0,0.08); }
+  #stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 1rem 0; }
+  .stat { background: var(--bg2); border-radius: var(--radius); padding: 0.75rem 1rem; text-align: center; }
+  .stat-label { font-size: 12px; color: var(--text2); margin-bottom: 4px; }
+  .stat-value { font-size: 22px; font-weight: 500; font-family: var(--mono); }
+  #result-banner { display: none; text-align: center; padding: 1.5rem; background: var(--bg2); border-radius: var(--radius-lg); margin: 1rem 0; }
+  #result-wpm { font-size: 48px; font-weight: 500; font-family: var(--mono); }
+  #result-detail { font-size: 13px; color: var(--text2); margin-top: 4px; }
+  #actions { display: flex; gap: 10px; margin-top: 1rem; }
+  button { flex: 1; padding: 0.5rem 1rem; border: 0.5px solid var(--border2); border-radius: var(--radius); background: transparent; color: var(--text); cursor: pointer; font-size: 14px; }
+  button:hover { background: var(--bg2); }
+  #leaderboard { margin-top: 1.5rem; border-top: 0.5px solid var(--border); padding-top: 1rem; }
+  .lb-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 0.5px solid var(--border); font-size: 14px; }
+  .lb-rank { color: var(--text3); width: 24px; }
+  .lb-wpm { font-family: var(--mono); font-weight: 500; }
+  .lb-grade { font-size: 12px; padding: 2px 8px; border-radius: var(--radius); }
+  .grade-S { background: var(--success-bg); color: var(--success); }
+  .grade-A { background: var(--info-bg); color: var(--info); }
+  .grade-B { background: var(--warn-bg); color: var(--warn); }
+  .grade-C { background: var(--bg3); color: var(--text2); }
+</style>
+</head>
+<body>
+<div id="game">
+  <h1>Typing Speed Duel</h1>
+  <div id="prompt-box"></div>
+  <input id="type-input" type="text" placeholder="Start typing to begin..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
+  <div id="stats">
+    <div class="stat"><div class="stat-label">WPM</div><div class="stat-value" id="s-wpm">—</div></div>
+    <div class="stat"><div class="stat-label">Accuracy</div><div class="stat-value" id="s-acc">—</div></div>
+    <div class="stat"><div class="stat-label">Time</div><div class="stat-value" id="s-time">—</div></div>
+  </div>
+  <div id="result-banner">
+    <div id="result-grade"></div>
+    <div id="result-wpm"></div>
+    <div id="result-detail"></div>
+  </div>
+  <div id="actions">
+    <button onclick="newRound()">New sentence</button>
+    <button onclick="clearBest()" style="color: var(--danger)">Clear scores</button>
+  </div>
+  <div id="leaderboard">
+    <p style="font-size:13px; font-weight:500; color:var(--text2); margin-bottom:8px;">Personal best</p>
+    <div id="lb-rows"><p style="font-size:13px; color:var(--text3);">No scores yet — finish a round to record one.</p></div>
+  </div>
+</div>
+
+<script>
+const SENTENCES = [
+  "The quick brown fox jumps over the lazy dog.",
+  "Pack my box with five dozen liquor jugs.",
+  "How vexingly quick daft zebras jump.",
+  "The five boxing wizards jump quickly.",
+  "Sphinx of black quartz, judge my vow.",
+  "Two driven jocks help fax my big quiz.",
+  "Bright vixens jump dozy fowl quack.",
+  "Jackdaws love my big sphinx of quartz.",
+  "The job requires extra pluck and zeal from every young wage earner.",
+  "We promptly judged antique ivory buckles as the finest crafted prize.",
+  "A wizard's job is to vex chumps quickly in fog.",
+  "Fix problems quickly with brave, joyful zest.",
+  "Sixty zippers were quickly picked from the woven jute bag.",
+  "Crazy Frederick bought many very exquisite opal jewels.",
+  "The five boxing wizards jump quickly at dawn.",
+  "Just keep examining every low bid quoted for zinc etchings.",
+  "How quickly daft jumping zebras vex.",
+  "Amazingly few discotheques provide jukeboxes.",
+  "Jumpy wizards blow fake quartz ox.",
+  "Quick fox jumps nightly above wizard.",
+];
+
+let current = '', startTime = null, timerInterval = null, done = false, totalTyped = 0, wrongTyped = 0;
+
+function grade(wpm) {
+  if (wpm >= 80) return 'S';
+  if (wpm >= 60) return 'A';
+  if (wpm >= 40) return 'B';
+  return 'C';
+}
+
+function renderPrompt(typed) {
+  document.getElementById('prompt-box').innerHTML = current.split('').map((ch, i) => {
+    let cls = 'char';
+    if (i < typed.length) cls += typed[i] === ch ? ' correct' : ' wrong';
+    if (i === typed.length) cls += ' cursor';
+    return `<span class="${cls}">${ch === ' ' ? '&nbsp;' : ch}</span>`;
+  }).join('');
+}
+
+function saveScore(wpm, acc) {
+  const scores = JSON.parse(localStorage.getItem('typing-scores') || '[]');
+  scores.push({ wpm, acc, grade: grade(wpm), date: new Date().toLocaleDateString() });
+  scores.sort((a,b) => b.wpm - a.wpm);
+  localStorage.setItem('typing-scores', JSON.stringify(scores.slice(0, 5)));
+  renderLeaderboard();
+}
+
+function renderLeaderboard() {
+  const scores = JSON.parse(localStorage.getItem('typing-scores') || '[]');
+  const el = document.getElementById('lb-rows');
+  if (!scores.length) { el.innerHTML = '<p style="font-size:13px; color:var(--text3);">No scores yet — finish a round to record one.</p>'; return; }
+  el.innerHTML = scores.map((s,i) => `
+    <div class="lb-row">
+      <span class="lb-rank">${i+1}</span>
+      <span class="lb-wpm">${s.wpm} WPM</span>
+      <span class="lb-grade grade-${s.grade}">${s.grade}</span>
+      <span style="font-size:13px; color:var(--text2);">${s.acc}% acc</span>
+      <span style="font-size:12px; color:var(--text3);">${s.date}</span>
+    </div>`).join('');
+}
+
+function newRound() {
+  clearInterval(timerInterval);
+  current = SENTENCES[Math.floor(Math.random() * SENTENCES.length)];
+  startTime = null; done = false; totalTyped = 0; wrongTyped = 0;
+  document.getElementById('type-input').value = '';
+  document.getElementById('s-wpm').textContent = '—';
+  document.getElementById('s-acc').textContent = '—';
+  document.getElementById('s-time').textContent = '—';
+  document.getElementById('result-banner').style.display = 'none';
+  renderPrompt('');
+  document.getElementById('type-input').focus();
+}
+
+function clearBest() {
+  localStorage.removeItem('typing-scores');
+  renderLeaderboard();
+}
+
+document.getElementById('type-input').addEventListener('input', e => {
+  if (done) return;
+  const val = e.target.value;
+  if (!startTime && val.length > 0) {
+    startTime = Date.now();
+    timerInterval = setInterval(() => {
+      document.getElementById('s-time').textContent = ((Date.now() - startTime) / 1000).toFixed(1) + 's';
+    }, 100);
+  }
+  totalTyped++;
+  if (val.length > 0 && val[val.length-1] !== current[val.length-1]) wrongTyped++;
+  renderPrompt(val);
+  if (startTime) {
+    const mins = (Date.now() - startTime) / 60000;
+    const wordsDone = val.trim().split(/\s+/).length;
+    document.getElementById('s-wpm').textContent = Math.round(wordsDone / mins);
+    document.getElementById('s-acc').textContent = Math.max(0, Math.round(100 - (wrongTyped / Math.max(totalTyped,1)) * 100)) + '%';
+  }
+  if (val === current) {
+    clearInterval(timerInterval);
+    done = true;
+    const elapsed = (Date.now() - startTime) / 1000;
+    const words = current.trim().split(/\s+/).length;
+    const wpm = Math.round(words / (elapsed / 60));
+    const acc = Math.max(0, Math.round(100 - (wrongTyped / Math.max(totalTyped,1)) * 100));
+    const g = grade(wpm);
+    document.getElementById('s-wpm').textContent = wpm;
+    document.getElementById('s-acc').textContent = acc + '%';
+    document.getElementById('s-time').textContent = elapsed.toFixed(1) + 's';
+    document.getElementById('result-wpm').textContent = wpm + ' WPM';
+    document.getElementById('result-grade').innerHTML = `<span class="lb-grade grade-${g}" style="font-size:18px; padding:4px 14px; display:inline-block; margin-bottom:6px;">${g}</span>`;
+    document.getElementById('result-detail').textContent = `${acc}% accuracy · ${elapsed.toFixed(1)}s · ${words} words`;
+    document.getElementById('result-banner').style.display = 'block';
+    saveScore(wpm, acc);
+  }
+});
+
+newRound();
+renderLeaderboard();
+</script>
+</body>
+</html>
